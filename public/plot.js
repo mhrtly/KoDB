@@ -1,5 +1,5 @@
 import {colors, stages} from './data.js'
-import {embryo} from './icons.js'
+import {embryo} from './icons.js?v=2'
 
 export function esc(s){
   return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -18,7 +18,68 @@ function series(row,z){
     reps:row.raw.slice(4*i,4*i+4).map(n=>n==null?null:(Math.log10(n)-center)/unit)
   }))
 }
+// Keep the original four slots per stage, including any missing measurements.
+function readings(row){
+  return row.raw.map((raw,i)=>({
+    stage:stages[Math.floor(i/4)], rep:i%4+1, raw,
+    value:raw===null?null:Math.log10(raw)
+  }))
+}
+
+function replicatePlot(state,width,exporting){
+  const row=state.tracks[state.index], data=readings(row)
+  const values=data.map(d=>d.value).filter(v=>v!==null)
+  // The NIA display has a cropped axis. Leave at least half a log unit
+  // before the shortest bar, and expand below 2.5 for weaker signals.
+  const min=Math.max(0,Math.floor(Math.min(...values)*2)/2-.5)
+  const max=Math.ceil(Math.max(...values)*2)/2
+  const small=width<540, compact=width<680
+  const left=small?112:compact?150:196, right=width-(small?56:86)
+  const step=small?19:21, group=step*4+10
+  const top=exporting?113:52, height=top+group*7+4
+  const x=v=>left+(right-left)*(v-min)/(max-min)
+  const text=(a,b,s,anchor='start',size=small?10.5:12,weight=450)=>
+    `<text x="${a}" y="${b}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}">${esc(s)}</text>`
+  const name=row.symbol?row.symbol+' · '+row.id:row.id
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" class="replicate-chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Inter, Arial, sans-serif" fill="#304b52" style="font-variant-numeric:tabular-nums" role="group" aria-label="${esc(name)} individual log10 intensities">
+    <rect width="100%" height="100%" fill="white"/>`
+  if(exporting){
+    svg+=text(16,25,'KoDB   /   NIA Mouse 22K   ·   GSE936   /   Individual replicates','start',14)
+    svg+=text(16,51,name,'start',17,650)
+  }
+  const inset=small?3:14
+  svg+=text(inset,top-19,'Stage','start',small?11:13,600)
+  svg+=text((left+right)/2,top-34,'Log₁₀ intensity','middle',small?11:13,600)
+  svg+=text(width-inset,top-19,'Value','end',small?11:13,600)
+  for(let i=0;i<7;i++){
+    const y=top+i*group, mid=y+group/2
+    if(i%2===0)svg+=`<rect y="${y}" width="100%" height="${group}" rx="4" fill="#f3f8f7"/>`
+    if(!compact)svg+=`<g transform="translate(32 ${mid}) scale(.93)">${embryo(i)}</g>`
+    svg+=text(compact?inset:60,mid+4,stages[i],'start',small?10.5:13,600)
+  }
+  // Thin tick labels on phones without changing the underlying scale.
+  const divisions=Math.min((max-min)*2,Math.max(1,Math.floor((right-left)/(small?26:38))))
+  for(let i=0;i<=divisions;i++){
+    const tick=min+Math.round(i*(max-min)*2/divisions)/2
+    svg+=text(x(tick),top-11,tick.toFixed(1),'middle',small?10:12)
+    svg+=`<path d="M${x(tick)} ${top-5}V${height-4}" stroke="${i?'#d5e2e1':'#8aaba8'}" ${i?'stroke-dasharray="3 4"':''}/>`
+  }
+  svg+=`<path d="M${left} ${top}H${right}" stroke="#8aaba8"/>`
+  data.forEach(({stage,rep,raw,value},i)=>{
+    const y=top+Math.floor(i/4)*group+5+(rep-.5)*step
+    const formatted=value===null?'—':value.toFixed(4)
+    const description=stage+' · Rep '+rep+' · '+(value===null?'Missing':formatted+' log₁₀ · Intensity '+raw)
+    svg+=`<g class="reading" role="img" aria-label="${esc(description)}"><title>${esc(description)}</title>
+      <rect x="${left-44}" y="${y-step/2}" width="${width-left+44}" height="${step}" fill="transparent"/>`
+    svg+=text(left-(small?6:13),y+4,'Rep '+rep,'end')
+    if(value!==null)svg+=`<rect class="bar-value" x="${left}" y="${y-6}" width="${x(value)-left}" height="12" rx="1.4" fill="#47a49f" stroke="#006e68" stroke-width=".8"/>`
+    svg+=text(width-inset,y+4,formatted,'end',small?11:13,550)+'</g>'
+  })
+  return {svg:svg+'</svg>'}
+}
+
 export function plot(state,width,exporting=false){
+  if(state.bars)return replicatePlot(state,width,exporting)
   const {tracks,z,sd,dots} = state
   const narrow=width<550
   const H=exporting?436:narrow?308:346
@@ -74,6 +135,7 @@ export function plot(state,width,exporting=false){
 
 export function draw(target,state){
   const {svg,data,x,top,bottom}=plot(state,target.clientWidth)
+  if(state.bars){target.innerHTML=svg;return}
   target.innerHTML=svg+'<div class="guide" hidden></div><div class="tooltip" hidden></div>'
   const guide=target.querySelector('.guide'), tip=target.querySelector('.tooltip')
   stages.forEach((stage,i)=>{
@@ -99,13 +161,20 @@ export function draw(target,state){
 }
 export async function save(state,type){
   const {tracks}=state
-  const name='KoDB-'+tracks.map(t=>t.label).join('-')
+  const active=tracks[state.index]
+  const name=state.bars?'KoDB-'+(active.symbol?active.symbol+'-':'')+active.id+'-replicates':'KoDB-'+tracks.map(t=>t.label).join('-')
   let file
   if(type==='csv'){
-    const lines=[['probe','symbol','assignment','stage','mean_log10','sd_log10','z','raw_1','raw_2','raw_3','raw_4','ss_factor','ss_error','ss_total','df_factor','df_error','var_factor','var_error','F','p','BH_FDR','GeneID','MGI','RefSeq','legacy_GenBank']]
-    for(const t of tracks) {
-      const [a,b,d,f,p,q]=t.stats
-      stages.forEach((s,i)=>lines.push([t.id,t.symbol,t.basis,s,t.means[i],t.sd[i],t.z[i],...t.raw.slice(4*i,4*i+4),a,b,a+b,6,d,a/6,b/d,f,p,q,t.gene,t.mgi,t.refs.join('|'),t.gb.join('|')]))
+    const lines=[]
+    if(state.bars){
+      lines.push(['probe','symbol','stage','replicate','intensity','log10_intensity'])
+      for(const d of readings(active))lines.push([active.id,active.symbol,d.stage,d.rep,d.raw,d.value])
+    }else{
+      lines.push(['probe','symbol','assignment','stage','mean_log10','sd_log10','z','raw_1','raw_2','raw_3','raw_4','ss_factor','ss_error','ss_total','df_factor','df_error','var_factor','var_error','F','p','BH_FDR','GeneID','MGI','RefSeq','legacy_GenBank'])
+      for(const t of tracks) {
+        const [a,b,d,f,p,q]=t.stats
+        stages.forEach((s,i)=>lines.push([t.id,t.symbol,t.basis,s,t.means[i],t.sd[i],t.z[i],...t.raw.slice(4*i,4*i+4),a,b,a+b,6,d,a/6,b/d,f,p,q,t.gene,t.mgi,t.refs.join('|'),t.gb.join('|')]))
+      }
     }
     file=new Blob([lines.map(line=>line.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'})
   }else{

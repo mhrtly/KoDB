@@ -1,6 +1,6 @@
 import {init,rows,byProbe,bySymbol,detail,search,similar,patterns,patternRows,colors,stages} from './data.js'
-import {draw,esc,save,spark} from './plot.js'
-import {icon} from './icons.js'
+import {draw,esc,save,spark,plot} from './plot.js?v=2'
+import {icon} from './icons.js?v=2'
 
 const $=q=>document.querySelector(q)
 const main=$('main'), query=$('#query'), matches=$('#matches')
@@ -25,10 +25,11 @@ function readURL(){
   const tracks=[...new Set(names.filter(Boolean).map(lookup).filter(Boolean))]
   const index=byProbe.get(p.get('active'))
   state={tracks,index:tracks.includes(index)?tracks.indexOf(index):0,z:p.get('scale')==='z',
-    sd:p.get('sd')!=='0',dots:p.get('replicates')==='1',view:p.get('view')||'gene',
+    bars:p.get('chart')==='bars',sd:p.get('sd')!=='0',dots:p.get('replicates')==='1',view:p.get('view')||'gene',
     pattern:['0','1','2','3'].includes(p.get('pattern'))?+p.get('pattern'):0,
     sort:p.get('sort')==='range'?'range':'f',similar:p.get('similar')||'',
     page:Math.max(0,parseInt(p.get('page'))||0), alias:p.get('alias')||''}
+  if(!state.alias && tracks.length===1)state.alias=tracks[0].aliases.find(a=>a.toLowerCase()===names[0].toLowerCase())||''
   if(tracks.length && names.some(n=>!lookup(n)))notice('Some requested probes could not be found.')
   if(!tracks.length){
     tracks.push(bySymbol.get('tent4a')[0])
@@ -43,6 +44,7 @@ function navigate(changes={},scroll=false){
   p.set('probes',s.tracks.map(r=>r.id).join(','))
   p.set('active',s.tracks[s.index].id)
   p.set('scale',s.z?'z':'log')
+  if(s.bars)p.set('chart','bars')
   if(!s.sd)p.set('sd','0')
   if(s.dots)p.set('replicates','1')
   if(s.view!=='gene')p.set('view',s.view)
@@ -61,7 +63,7 @@ function pick(row,add=false,alias=''){
     if(tracks.length===6)return notice('Remove a track to compare another probe. The chart holds six.')
     tracks.push(row)
   }
-  navigate({tracks,index:add?state.index:0,alias:add?state.alias:alias,view:'gene',similar:'',page:0},true)
+  navigate({tracks,bars:!add&&state.bars,index:add?state.index:0,alias:add?state.alias:alias,view:'gene',similar:'',page:0},true)
 }
 function geneCard(r){
   const {tracks,index,alias}=state
@@ -77,17 +79,24 @@ function geneCard(r){
      <button class="btn square" data-copy title="Copy link" aria-label="Copy link">${icon('link')}</button>
      <button class="btn square" data-print aria-label="Print or save PDF" title="Print / Save PDF">${icon('print')}</button>
      <div class="exports"><button class="btn" data-exports aria-expanded="false">${icon('download')}Export${icon('down')}</button>
-      <div class="menu" hidden>${['CSV data','SVG chart','PNG chart (3×)'].map(x=>`<button data-file="${x.slice(0,3).toLowerCase()}">${x}</button>`).join('')}<button data-print>Print / Save PDF</button></div>
+      <div class="menu" hidden>${[state.bars?'CSV replicates':'CSV data','SVG chart','PNG chart (3×)'].map(x=>`<button data-file="${x.slice(0,3).toLowerCase()}">${x}</button>`).join('')}<button data-print>Print / Save PDF</button><button data-both>Print both pages</button></div>
      </div>
     </div></div>
     ${tracks.length>1?`<div class="tracks">${tracks.map((t,i)=>`<div class="track ${i===index?'active':''}" style="--color:${colors[i]}"><button data-track="${i}" title="${t.id}"><b></b>${label(t)}${tracks.filter(v=>v.label===t.label).length>1?' '+t.id:''}</button><button data-remove="${i}" aria-label="Remove ${label(t)}">${icon('close')}</button></div>`).join('')}</div>`:''}
     ${probes.length>1?`<div class="probes">Probes ${probes.map(t=>`<button class="${t===r?'on':''}" data-probe="${t.i}">${t.id}</button>`).join('')}${probes.some(p=>!tracks.includes(p))?'<button data-all>Compare probes</button>':''}</div>`:''}
-    <div class="control"><div class="seg"><button data-scale="log" aria-pressed="${!state.z}">Log intensity</button><button data-scale="z" aria-pressed="${state.z}">Z-score</button></div>
+    <div class="control">
+      <div class="seg" role="group" aria-label="Chart view">
+        <button data-scale="log" aria-pressed="${!state.bars&&!state.z}">Log intensity</button>
+        <button data-scale="z" aria-pressed="${!state.bars&&state.z}">Z-score</button>
+        <button data-scale="bars" aria-pressed="${state.bars}">${icon('bars')}Replicate bars</button>
+      </div>
+      ${state.bars?`<span class="bar-note">${tracks.length>1?'Selected probe only · ':''}${r.raw.filter(v=>v!==null).length} of 28 readings</span>`:`
       <label><input type="checkbox" data-toggle="sd" ${state.sd?'checked':''}> SD bars</label>
-      <label><input type="checkbox" data-toggle="dots" ${state.dots?'checked':''}> Replicates</label>
+      <label><input type="checkbox" data-toggle="dots" ${state.dots?'checked':''}> Replicate dots</label>`}
     </div>
     <div id="plot"></div>
-    <div class="printonly">${state.z?'Z-score':'Log₁₀ intensity'}${state.sd?' ± SD':''} · ${tracks.map(t=>[label(t),t.id].join(' ')).join(' · ')}</div>
+    ${state.bars?`<div class="bar-caption">Each bar shows one log₁₀ intensity. The axis starts at the first labeled tick.${r.raw.includes(null)?' A dash marks a missing reading.':''}</div>`:''}
+    <div class="printonly summary-caption">${state.z?'Z-score':'Log₁₀ intensity'}${state.sd?' ± SD':''} · ${tracks.map(t=>[label(t),t.id].join(' ')).join(' · ')}</div>
   </section>`
 }
 function info(r){
@@ -103,6 +112,15 @@ function info(r){
       ${r.legacy?`<p>Original symbol · ${esc(r.legacy)}</p>`:''}
     </details>
     ${r.symbol?`<div class="links">${link('NCBI Gene','https://www.ncbi.nlm.nih.gov/gene/'+r.gene)}${r.mgi?link('MGI','https://www.informatics.jax.org/marker/'+r.mgi):''}${link('DBTMEE','https://dbtmee.hgc.jp/gene_card.php?id='+encodeURIComponent(r.symbol))}</div>`:''}
+  </section>`
+}
+function dataSource(r){
+  const i=r.raw.findIndex(v=>v!==null)
+  return `<section class="card source">
+    ${heading('database','Source of the readings')}
+    <p>These intensities come from the ExAtlas export of the NIA Mouse 22K study by Hamatani et al. (2004). Each group follows the original sample order.</p>
+    <p><b>${stages[Math.floor(i/4)]} · Rep ${i%4+1}</b><br>log₁₀(${r.raw[i]}) = ${Math.log10(r.raw[i]).toFixed(4)}</p>
+    <div class="links">${link('Study · GSE936','https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE936')}${link('Array · GPL870','https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GPL870')}</div>
   </section>`
 }
 function related(r){
@@ -166,6 +184,7 @@ function about(){
    <p>Probes with multiple candidates or insufficient evidence retain their original IDs. Historic GenBank references and gene labels can disagree with current assignments. Check the probe annotation before interpreting a result. Names and aliases come from NCBI Gene and MGI.</p>
    <h2>How values were calculated</h2>
    <p>KoDB calculates stage means and sample standard deviations after log₁₀ transformation of each positive intensity. Four readings were supplied per stage. Fourteen −9999 entries were treated as missing. No further normalization was applied. One-way ANOVA tests for a difference among the seven stage means. FDR is the Benjamini–Hochberg adjusted P value. The export contained no legacy statistics, and the original NIA error model may give different results.</p>
+   <p><b>Replicate bars</b> shows the individual readings for the selected probe in the same order as the NIA printout. Each row displays the base-10 logarithm of one ExAtlas intensity to four decimal places. The horizontal scale adjusts to the probe. A dash indicates a missing reading. Export the readings as CSV for full precision, or choose Print both pages for the summary and replicate sheet.</p>
    <p>Z-scores center each profile on its seven-stage mean and divide by the population SD of those means. Bars and replicate dots use the same transformation. Tables always show log₁₀ statistics. Pearson correlations describe similarity of seven means, including for unassigned probes. The pattern filters use ratios of geometric means and are exploratory.</p>
   </article>`
 }
@@ -185,7 +204,7 @@ async function render(){
   try{
     await Promise.all(state.tracks.map(detail))
     if(generation!==ticket)return
-    main.innerHTML=`<div class="workspace">${geneCard(active)}<aside>${info(active)}${related(active)}</aside></div>${state.similar?browse():''}${stats(active)}`
+    main.innerHTML=`<div class="workspace">${geneCard(active)}<aside>${info(active)}${state.bars?dataSource(active):''}${related(active)}</aside></div>${state.similar?browse():''}${stats(active)}`
     const anova=$('.stats section:last-child table')
     const mobile=document.createElement('table')
     mobile.className='mobile-anova'
@@ -286,9 +305,13 @@ document.addEventListener('click',async e=>{
     catch{notice('Copy the address from your browser to share this view.')}
   }
   if('print' in d)window.print()
+  if('both' in d){
+    document.body.classList.add('print-both')
+    window.print()
+  }
   if(d.file)try{await save(state,d.file)}catch{notice('Export failed. Try again in a current browser.')}
   if(d.view)navigate({view:d.view,similar:'',page:0},true)
-  if(d.scale)navigate({z:d.scale==='z'})
+  if(d.scale)navigate({bars:d.scale==='bars',z:d.scale==='bars'?state.z:d.scale==='z'})
   if('pick'in d)pick(rows[d.pick])
   if('add'in d)pick(rows[d.add],true)
   if('track'in d)navigate({index:+d.track,alias:'',page:0})
@@ -304,7 +327,7 @@ document.addEventListener('click',async e=>{
   if('all'in d){
     const tracks=[...new Set([...state.tracks,...bySymbol.get(active.key)])]
     if(tracks.length>6)notice('Showing the first six tracks. Select any probe to switch.')
-    navigate({tracks:tracks.slice(0,6)})
+    navigate({tracks:tracks.slice(0,6),bars:false})
   }
   if('pattern'in d)navigate({pattern:+d.pattern,page:0})
   if(d.related||'page'in d){
@@ -312,16 +335,26 @@ document.addEventListener('click',async e=>{
     requestAnimationFrame(()=>$('.browse')?.scrollIntoView({block:'start'}))
   }
 })
-window.onbeforeprint=()=>{if($('#plot'))$('#plot').innerHTML=printPlot()}
-function printPlot(){
-  const el=document.createElement('div')
-  el.style.width='760px'
-  document.body.append(el)
-  draw(el,state)
-  el.remove()
-  return el.firstElementChild.outerHTML
+window.onbeforeprint=()=>{
+  if(!$('#plot'))return
+  observer.disconnect()
+  const both=document.body.classList.contains('print-both')
+  const bars=state.bars&&!both
+  document.body.classList.toggle('print-bars',bars)
+  $('#plot').innerHTML=plot({...state,bars},760).svg
+  if(both){
+    const second=document.createElement('section')
+    second.id='replicate-sheet'
+    second.innerHTML=plot({...state,bars:true},760,true).svg+
+      '<p>Hamatani et al. (2004) · Developmental Cell 6, 117–131 · ExAtlas · GSE936 · Log₁₀ intensity</p>'
+    document.body.append(second)
+  }
 }
-window.onafterprint=()=>{if($('#plot'))draw($('#plot'),state)}
+window.onafterprint=()=>{
+  document.body.classList.remove('print-bars','print-both')
+  $('#replicate-sheet')?.remove()
+  if($('#plot')){draw($('#plot'),state);observer.observe($('#plot'))}
+}
 init().then(()=>{
   query.disabled=false
   window.onpopstate=readURL

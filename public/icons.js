@@ -1,4 +1,5 @@
 const paths = {
+  bars:'M3 3v18M6 5h15v2H6zM6 11h9v2H6zM6 17h12v2H6z',
   chart:'M3 3v18h18M6 15l5-6 4 3 6-8',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5M12 7.5v.2',

@@ -231,3 +231,26 @@ footer{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;font-s
   nav button{font-size:11px;gap:3px}
   .tag{font-size:11px}
 }
+.bar-note,.bar-caption{color:var(--muted);font-size:12px}
+.bar-caption{margin:4px var(--pad) 18px}
+.reading:hover .bar-value{fill:var(--teal)}
+.source p{font-size:13px;line-height:1.65;color:var(--muted);margin-top:12px}
+.source+.related{flex:none}
+@media(min-width:701px) and (max-width:960px){
+  .source+.related{grid-column:1/-1}
+}
+@media(max-width:760px){
+  .control{gap:10px 14px}
+  .seg button{padding:7px 6px}
+  .seg button .icon{display:none}
+}
+@media(max-width:380px){
+  .seg button{font-size:11px;padding-inline:4px}
+}
+#replicate-sheet{display:none}
+@media print{
+  .source,.print-bars .stats,.print-bars aside,.print-bars .summary-caption,.print-bars .tracks,.bar-caption{display:none!important}
+  .print-bars #plot{max-width:660px}
+  #replicate-sheet{display:block;break-before:page;page-break-before:always;text-align:center;font-size:10px}
+  #replicate-sheet svg{width:100%;height:auto;max-width:680px}
+}

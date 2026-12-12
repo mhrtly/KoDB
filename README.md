@@ -4,6 +4,10 @@
 
 Search by symbol, synonym, description, versioned or unversioned accession, MGI ID or probe. Press `/` to search. Compare up to six tracks. Selecting a track updates the tables and related probes. Export SVG, 3× PNG or CSV, or print a lab sheet. Everything runs locally in a modern browser with DecompressionStream support. There are no accounts, tracking scripts or remote analysis calls.
 
+## Individual replicates
+
+[Open the Pols / Tent4a replicate sheet](https://mhrtly.github.io/KoDB/?genes=Pols&chart=bars). Select **Replicate bars** for any probe to see all four readings per stage in export order. The horizontal axis adjusts to the probe. The values are log₁₀ intensities displayed to four decimal places. Missing readings keep their positions. The CSV for this view contains both original intensities and their logarithms for the active probe. Choose **Export → Print both pages** for a summary followed by the replicate sheet.
+
 ## Data
 
 Hamatani T, Carter MG, Sharov AA, Ko MSH. [Dynamics of global gene expression changes during mouse preimplantation development](https://pubmed.ncbi.nlm.nih.gov/14723852/). *Developmental Cell* 6, 117–131 (2004). [GSE936](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE936), [NIA Mouse 22K GPL870](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GPL870).
