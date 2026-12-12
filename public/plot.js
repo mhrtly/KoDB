@@ -1,4 +1,4 @@
-import {colors, stages} from './data.js'
+import {colors, stages} from './data.js?v=3'
 import {embryo} from './icons.js?v=2'
 
 export function esc(s){

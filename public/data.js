@@ -4,15 +4,25 @@ export const byProbe = new Map(), bySymbol = new Map(), rows = []
 const chunks = new Map()
 let profiles
 async function load(file,binary=false) {
-  const response = await fetch('data/'+file+'.gz')
-  if (!response.ok) throw Error('Data unavailable')
-  // Some static hosts decompress .gz resources before passing them to fetch.
-  const body = await response.blob()
-  const magic = new Uint8Array(await body.slice(0,2).arrayBuffer())
-  const stream = magic[0]===31 && magic[1]===139 ?
-    body.stream().pipeThrough(new DecompressionStream('gzip')) : body.stream()
-  const decoded = new Response(stream)
-  return binary ? decoded.arrayBuffer() : decoded.json()
+  const url='data/'+file+'.gz'
+  // Retry a failed transfer or truncated gzip once without the browser cache.
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const response=await fetch(url,{cache:attempt?'reload':'default'})
+      if(!response.ok)throw Error(url+' returned '+response.status)
+      // Some static hosts decompress .gz resources before passing them to fetch.
+      const bytes=new Uint8Array(await response.arrayBuffer())
+      if(bytes[0]!==31||bytes[1]!==139){
+        return binary?bytes.buffer:JSON.parse(new TextDecoder().decode(bytes))
+      }
+      const stream=new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'))
+      const decoded=new Response(stream)
+      return await (binary?decoded.arrayBuffer():decoded.json())
+    }catch(error){
+      if(attempt)throw error
+      await new Promise(resolve=>setTimeout(resolve,300))
+    }
+  }
 }
 export async function init(){
   const [meta,bin] = await Promise.all([load('index'),load('profiles',true)])

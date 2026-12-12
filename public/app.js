@@ -1,5 +1,5 @@
-import {init,rows,byProbe,bySymbol,detail,search,similar,patterns,patternRows,colors,stages} from './data.js'
-import {draw,esc,save,spark,plot} from './plot.js?v=2'
+import {init,rows,byProbe,bySymbol,detail,search,similar,patterns,patternRows,colors,stages} from './data.js?v=3'
+import {draw,esc,save,spark,plot} from './plot.js?v=3'
 import {icon} from './icons.js?v=2'
 
 const $=q=>document.querySelector(q)
