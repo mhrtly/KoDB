@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Explore mouse preimplantation expression across seven stages. Search Hamatani et al. GSE936 by gene, alias or probe, compare trajectories and export the data.">
+<title>KoDB · Mouse Embryo Expression Atlas</title>
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data/index.gz" as="fetch" crossorigin>
+<link rel="preload" href="data/profiles.gz" as="fetch" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+  <a class="brand" href="./"><img src="mark.svg" alt="">KoDB</a>
+  <div class="tag">Mouse Embryo Expression Atlas</div>
+  <nav aria-label="Atlas">
+   <button data-view="gene"><i data-icon="chart"></i>Gene explorer</button>
+   <button data-view="patterns"><i data-icon="grid"></i>Browse patterns</button>
+   <button data-view="about"><i data-icon="info"></i>About</button>
+  </nav>
+ </div>
+</header>
+<div class="bar">
+ <div class="wrap searchrow">
+  <div id="lookup">
+   <i data-icon="search"></i>
+   <input id="query" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-controls="matches" aria-expanded="false" aria-autocomplete="list" aria-label="Search genes and probes" placeholder="Search by gene, alias, RefSeq, or probe ID…" disabled>
+   <kbd>/</kbd><div id="matches" role="listbox" hidden></div>
+  </div>
+  <div class="dataset"><i data-icon="database"></i>NIA Mouse 22K <span>·</span> <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE936" target="_blank" rel="noopener">GSE936 <i data-icon="external"></i></a></div>
+ </div>
+</div>
+<main class="wrap"><div class="message" role="status">Loading the expression atlas…</div></main>
+<footer class="wrap"><span>Hamatani et al. (2004) · <em>Developmental Cell</em> 6, 117–131 · <a href="https://pubmed.ncbi.nlm.nih.gov/14723852/">PMID 14723852</a></span><span>ExAtlas · GSE936 · 21,910 probes · 7 stages</span></footer>
+<div id="status" role="status"></div>
+</body>
+</html>
